@@ -1,0 +1,1406 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Maze Search Animator — Multi-Algorithm</title>
+  <style>
+    :root{
+      --bg-1: linear-gradient(180deg,#f7f9fc 0%, #eef2f7 100%);
+      --card: rgba(255,255,255,0.92);
+      --muted: #475569;
+      --accent: #2563eb;
+      --accent-2: #1d4ed8;
+      --wall: #334155;
+      --empty: #f8fafc;
+      --visited: #5ec2f0;
+      --frontier: #ebb328;
+      --path: #22b47f;
+      --start: #5a5ce2;
+      --goal: #ce3e3e;
+      --gap: 5px;
+      --cell-size:28px;
+      --radius:14px;
+      --shadow: 0 12px 36px rgba(15,23,42,0.12);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%;min-height:100dvh;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg-1);color:#0f172a;-webkit-font-smoothing:antialiased; overflow: hidden;}
+
+    .wrap{width:100%;max-width:none;margin:0;padding:clamp(2px,0.5vw,6px) clamp(6px,1vw,10px); height:100dvh; display:flex; flex-direction:column; overflow:hidden;}
+    
+    .top{ display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-bottom: 3px; flex-shrink: 0; }
+    .header-text { text-align: center; }
+    .logo {
+        width: 18px;
+        height: auto;
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+    }
+    h1{font-size: 20px; margin:0}
+    .logo svg{height:66px;width:auto}
+
+    .card{background:linear-gradient(180deg, #ffffff, #fbfdff);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;border:1px solid rgba(15,23,42,0.08); display: flex; flex-direction: column; flex: 1; min-height: 0;}
+    .layout{display:grid;grid-template-columns:minmax(380px,460px) minmax(0,1fr);gap:10px;align-items:stretch;padding:5px; flex: 1; min-height: 0; height:100%;}
+
+    .controls{padding:10px 12px;display:flex;flex-direction:column;gap:9px; overflow-y: auto; min-height:0;}
+    .row{display:flex;gap:10px;align-items:center}
+    label{font-size:13px;color:var(--muted);min-width:84px}
+    input[type=number], select, textarea{padding:10px;border-radius:10px;border:1px solid rgba(15,23,42,0.14);background:#ffffff;color:#1f2937;min-width:0;outline:none; font-family: inherit; font-size: 14px;}
+    input[type=number]::placeholder, textarea::placeholder{color:#94a3b8}
+    input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;border:none;outline:none;padding:0;height:20px;box-shadow:none}
+    input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:#cbd5e1;border:none}
+    input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;border-radius:50%;margin-top:-5px;background:#2563eb;border:none;box-shadow:0 1px 4px rgba(37,99,235,0.45)}
+    input[type=range]::-moz-range-track{height:6px;border-radius:999px;background:#cbd5e1;border:none}
+    input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#2563eb;border:none;box-shadow:0 1px 4px rgba(37,99,235,0.45)}
+    input[type=range]::-moz-focus-outer{border:0}
+    input[type=range]:focus{outline:none !important;box-shadow:none}
+    textarea{min-height:110px;resize:vertical;font-family:monospace}
+    .muted{color:var(--muted);font-size:13px}
+    
+    .select-wrapper { position: relative; display: flex; align-items: center; flex: 1; }
+    .select-wrapper select { -webkit-appearance: none; -moz-appearance: none; appearance: none; width: 100%; cursor: pointer; }
+    select option { background: #ffffff; color: #1f2937; }
+    .select-wrapper::after { content: '▼'; font-size: 10px; color: var(--muted); position: absolute; right: 12px; pointer-events: none; }
+
+    button{cursor:pointer;padding:10px 12px;border-radius:10px;border:1px solid rgba(37,99,235,0.35);background:linear-gradient(90deg,var(--accent),var(--accent-2));color:white;font-weight:700; transition: all 0.2s ease;}
+    button:hover { filter: brightness(1.1); }
+    .btn-ghost{background:#ffffff;border:1px solid rgba(148,163,184,0.6);color:#334155;font-weight:600;padding:8px 10px;border-radius:10px}
+    .btn-ghost:hover { background: #f1f5f9; color: #0f172a; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(50%); }
+
+    .viewport{padding:8px 10px;display:flex;flex-direction:column;gap:6px;align-items:stretch; flex: 1; min-height: 0; height: 100%;}
+    .grid-wrap{
+      background:#ffffff;
+      padding:clamp(5px, 0.6vw, 10px);border-radius:12px;max-width:100%;overflow:auto;display:flex;justify-content:center;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      height: 100%;
+      align-items:center;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148,163,184,0.7) transparent;
+    }
+    .grid-wrap::-webkit-scrollbar { width: 10px; height: 10px; }
+    .grid-wrap::-webkit-scrollbar-track { background: transparent; border: none; box-shadow: none; }
+    .grid-wrap::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.7); border-radius: 10px; border: none; }
+    .grid-wrap::-webkit-scrollbar-corner { background: transparent; }
+    .grid-wrap::-webkit-scrollbar-button { display: none; }
+    .controls::-webkit-scrollbar { width: 10px; }
+    .controls::-webkit-scrollbar-track { background: transparent; border: none; }
+    .controls::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.65); border-radius: 10px; border: none; }
+    .controls { scrollbar-width: thin; scrollbar-color: rgba(148,163,184,0.65) transparent; }
+    @supports not selector(::-webkit-scrollbar) {
+      .grid-wrap, .controls { scrollbar-color: rgba(148,163,184,0.65) transparent; }
+    }
+    #gridCanvas {
+      background:#dbe3ee;
+      box-shadow: inset 0 2px 8px rgba(15,23,42,0.12);
+      border-radius:12px;
+      cursor: pointer;
+    }
+
+    .legend{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top: 0;flex-shrink:0}
+    .legend .sw{width:18px;height:18px;border-radius:4px}
+    .perf-monitor{display:flex;flex-direction:column;gap:8px;border-top:1px solid rgba(15,23,42,0.08);padding-top:10px;margin-top:2px}
+    .perf-summary{display:flex;flex-direction:column;gap:6px}
+    .perf-row{display:grid;grid-template-columns: minmax(90px, 1.2fr) repeat(4, minmax(48px, 1fr));gap:8px;font-size:12px;color:#475569;align-items:center}
+    .perf-row.header{font-weight:700;color:#334155}
+    .perf-row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #perfMiniCanvas{width:100%;height:128px;background:#f8fafc;border-radius:10px;border:1px solid rgba(148,163,184,0.25)}
+    .modal{position:fixed;inset:0;background:rgba(15,23,42,0.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+    .modal[hidden]{display:none}
+    .modal-card{width:min(900px,100%);max-height:min(92vh,820px);overflow:auto;background:#ffffff;border-radius:14px;box-shadow:0 20px 60px rgba(15,23,42,0.22);padding:14px;border:1px solid rgba(15,23,42,0.08)}
+    #perfCanvas{width:100%;height:360px;background:#f8fafc;border-radius:10px}
+
+    @media (max-width:820px){
+      .layout{ grid-template-columns:1fr; gap:10px; display: flex; flex-direction: column; min-height: 0; }
+      .controls { overflow-y: auto; flex-shrink: 0; max-height: 42vh; }
+      .viewport{ min-height: 0; }
+      .grid-wrap{ min-height: clamp(220px, 48vh, 500px); height:auto; }
+      .top { grid-template-columns: auto 1fr; justify-content: start; text-align: left; }
+      .top .header-text { text-align: center; }
+      .top .placeholder { display: none; }
+    }
+    @media (max-width:520px){
+      .top { grid-template-columns: 1fr; justify-items: center; }
+      .top .logo { justify-content: center; }
+      .header-text { text-align: center; }
+      .controls{padding:8px}
+      .viewport{padding:8px; }
+      textarea{min-height:86px}
+      .perf-row{grid-template-columns:minmax(80px,1.2fr) repeat(4, minmax(42px, 1fr));gap:6px;font-size:11px}
+      #perfCanvas{height:280px}
+      #perfMiniCanvas{height:110px}
+      .grid-wrap{ min-height: clamp(200px, 46vh, 460px); }
+    }
+
+    input:focus, select:focus, textarea:focus, button:focus { outline: 2px solid rgba(37,99,235,0.3); outline-offset:2px; }
+
+    #svg-global { overflow: visible; }
+    @keyframes fade-particles { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    @keyframes floatUp { 0% { transform: translateY(0); opacity: 0; } 10% { opacity: 1; } 100% { transform: translateY(-40px); opacity: 0; } }
+    #particles { animation: fade-particles 5s infinite alternate; }
+    .particle { animation: floatUp linear infinite; }
+    .p1 { animation-duration: 2.2s; animation-delay: 0s; }
+    .p2 { animation-duration: 2.5s; animation-delay: 0.3s; }
+    .p3 { animation-duration: 2s; animation-delay: 0.6s; }
+    .p4 { animation-duration: 2.8s; animation-delay: 0.2s; }
+    .p5 { animation-duration: 2.3s; animation-delay: 0.4s; }
+    .p6 { animation-duration: 3s; animation-delay: 0.1s; }
+    .p7 { animation-duration: 2.1s; animation-delay: 0.5s; }
+    .p8 { animation-duration: 2.6s; animation-delay: 0.2s; }
+    .p9 { animation-duration: 2.4s; animation-delay: 0.3s; }
+    @keyframes bounce-lines { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+    #line-v1, #line-v2, #node-server, #panel-rigth, #reflectores, #particles { animation: bounce-lines 3s ease-in-out infinite alternate; }
+    #line-v2 { animation-delay: 0.2s; }
+    #node-server, #panel-rigth, #reflectores, #particles { animation-delay: 0.4s; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="logo">
+          <svg id="svg-global" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 94 136" height="102" width="72" > <path stroke="#4B22B5" d="M87.3629 108.433L49.1073 85.3765C47.846 84.6163 45.8009 84.6163 44.5395 85.3765L6.28392 108.433C5.02255 109.194 5.02255 110.426 6.28392 111.187L44.5395 134.243C45.8009 135.004 47.846 135.004 49.1073 134.243L87.3629 111.187C88.6243 110.426 88.6243 109.194 87.3629 108.433Z" id="line-v1" ></path> <path stroke="#5728CC" d="M91.0928 95.699L49.2899 70.5042C47.9116 69.6734 45.6769 69.6734 44.2986 70.5042L2.49568 95.699C1.11735 96.5298 1.11735 97.8767 2.49568 98.7074L44.2986 123.902C45.6769 124.733 47.9116 124.733 49.2899 123.902L91.0928 98.7074C92.4712 97.8767 92.4712 96.5298 91.0928 95.699Z" id="line-v2" ></path> <g id="node-server"> <path fill="url(#paint0_linear_204_217)" d="M2.48637 72.0059L43.8699 96.9428C45.742 98.0709 48.281 97.8084 50.9284 96.2133L91.4607 71.7833C92.1444 71.2621 92.4197 70.9139 92.5421 70.1257V86.1368C92.5421 86.9686 92.0025 87.9681 91.3123 88.3825C84.502 92.4724 51.6503 112.204 50.0363 113.215C48.2352 114.343 45.3534 114.343 43.5523 113.215C41.9261 112.197 8.55699 91.8662 2.08967 87.926C1.39197 87.5011 1.00946 86.5986 1.00946 85.4058V70.1257C1.11219 70.9289 1.49685 71.3298 2.48637 72.0059Z" ></path> <path stroke="url(#paint2_linear_204_217)" fill="url(#paint1_linear_204_217)" d="M91.0928 68.7324L49.2899 43.5375C47.9116 42.7068 45.6769 42.7068 44.2986 43.5375L2.49568 68.7324C1.11735 69.5631 1.11735 70.91 2.49568 71.7407L44.2986 96.9356C45.6769 97.7663 47.9116 97.7663 49.2899 96.9356L91.0928 71.7407C92.4712 70.91 92.4712 69.5631 91.0928 68.7324Z" ></path> <mask height="41" width="67" y="50" x="13" maskUnits="userSpaceOnUse" style="mask-type:luminance" id="mask0_204_217" > <path fill="white" d="M78.3486 68.7324L49.0242 51.0584C47.6459 50.2276 45.4111 50.2276 44.0328 51.0584L14.7084 68.7324C13.3301 69.5631 13.3301 70.91 14.7084 71.7407L44.0328 89.4148C45.4111 90.2455 47.6459 90.2455 49.0242 89.4148L78.3486 71.7407C79.7269 70.91 79.727 69.5631 78.3486 68.7324Z" ></path> </mask> <g mask="url(#mask0_204_217)"> <path fill="#332C94" d="M78.3486 68.7324L49.0242 51.0584C47.6459 50.2276 45.4111 50.2276 44.0328 51.0584L14.7084 68.7324C13.3301 69.5631 13.3301 70.91 14.7084 71.7407L44.0328 89.4148C45.4111 90.2455 47.6459 90.2455 49.0242 89.4148L78.3486 71.7407C79.7269 70.91 79.727 69.5631 78.3486 68.7324Z" ></path> <mask height="29" width="48" y="56" x="23" maskUnits="userSpaceOnUse" style="mask-type:luminance" id="mask1_204_217" > <path fill="white" d="M68.9898 68.7324L49.0242 56.699C47.6459 55.8683 45.4111 55.8683 44.0328 56.699L24.0673 68.7324C22.6889 69.5631 22.6889 70.91 24.0673 71.7407L44.0328 83.7741C45.4111 84.6048 47.6459 84.6048 49.0242 83.7741L68.9898 71.7407C70.3681 70.91 70.3681 69.5631 68.9898 68.7324Z" ></path> </mask> <g mask="url(#mask1_204_217)"> <path fill="#5E5E5E" d="M68.9898 68.7324L49.0242 56.699C47.6459 55.8683 45.4111 55.8683 44.0328 56.699L24.0673 68.7324C22.6889 69.5631 22.6889 70.91 24.0673 71.7407L44.0328 83.7741C45.4111 84.6048 47.6459 84.6048 49.0242 83.7741L68.9898 71.7407C70.3681 70.91 70.3681 69.5631 68.9898 68.7324Z" ></path> <path fill="#71B1C6" d="M70.1311 69.3884L48.42 56.303C47.3863 55.6799 45.7103 55.6799 44.6765 56.303L22.5275 69.6523C21.4938 70.2754 21.4938 71.2855 22.5275 71.9086L44.2386 84.994C45.2723 85.617 46.9484 85.617 47.9821 84.994L70.1311 71.6446C71.1648 71.0216 71.1648 70.0114 70.1311 69.3884Z" ></path> <path fill="#80C0D4" d="M70.131 70.8923L48.4199 57.8069C47.3862 57.1839 45.7101 57.1839 44.6764 57.8069L22.5274 71.1562C21.4937 71.7793 21.4937 72.7894 22.5274 73.4125L44.2385 86.4979C45.2722 87.1209 46.9482 87.1209 47.982 86.4979L70.131 73.1486C71.1647 72.5255 71.1647 71.5153 70.131 70.8923Z" ></path> <path fill="#89D3EB" d="M69.751 72.1675L48.4199 59.3111C47.3862 58.6881 45.7101 58.6881 44.6764 59.3111L23.2004 72.2548C22.1667 72.8779 22.1667 73.888 23.2004 74.5111L44.5315 87.3674C45.5653 87.9905 47.2413 87.9905 48.2751 87.3674L69.751 74.4238C70.7847 73.8007 70.7847 72.7905 69.751 72.1675Z" ></path> <path fill="#97E6FF" d="M68.5091 72.9231L48.4199 60.8153C47.3862 60.1922 45.7101 60.1922 44.6764 60.8153L24.8146 72.7861C23.7808 73.4091 23.7808 74.4193 24.8146 75.0424L44.9038 87.1502C45.9375 87.7733 47.6135 87.7733 48.6473 87.1502L68.5091 75.1794C69.5428 74.5563 69.5428 73.5462 68.5091 72.9231Z" ></path> <path fill="#97E6FF" d="M66.6747 73.3219L48.4199 62.3197C47.3862 61.6966 45.7101 61.6966 44.6764 62.3197L26.4412 73.3101C25.4075 73.9332 25.4075 74.9433 26.4412 75.5664L44.696 86.5686C45.7297 87.1917 47.4058 87.1917 48.4395 86.5686L66.6747 75.5782C67.7084 74.9551 67.7084 73.945 66.6747 73.3219Z" ></path> </g> <path stroke-width="0.5" stroke="#F4F4F4" d="M68.9898 68.7324L49.0242 56.699C47.6459 55.8683 45.4111 55.8683 44.0328 56.699L24.0673 68.7324C22.6889 69.5631 22.6889 70.91 24.0673 71.7407L44.0328 83.7741C45.4111 84.6048 47.6459 84.6048 49.0242 83.7741L68.9898 71.7407C70.3681 70.91 70.3681 69.5631 68.9898 68.7324Z" ></path> </g> </g> <g id="particles"> <path fill="url(#paint3_linear_204_217)" d="M43.5482 32.558C44.5429 32.558 45.3493 31.7162 45.3493 30.6778C45.3493 29.6394 44.5429 28.7976 43.5482 28.7976C42.5535 28.7976 41.7471 29.6394 41.7471 30.6778C41.7471 31.7162 42.5535 32.558 43.5482 32.558Z" class="particle p1" ></path> <path fill="url(#paint4_linear_204_217)" d="M50.0323 48.3519C51.027 48.3519 51.8334 47.5101 51.8334 46.4717C51.8334 45.4333 51.027 44.5915 50.0323 44.5915C49.0375 44.5915 48.2311 45.4333 48.2311 46.4717C48.2311 47.5101 49.0375 48.3519 50.0323 48.3519Z" class="particle p2" ></path> <path fill="url(#paint5_linear_204_217)" d="M40.3062 62.6416C41.102 62.6416 41.7471 61.9681 41.7471 61.1374C41.7471 60.3067 41.102 59.6332 40.3062 59.6332C39.5104 59.6332 38.8653 60.3067 38.8653 61.1374C38.8653 61.9681 39.5104 62.6416 40.3062 62.6416Z" class="particle p3" ></path> <path fill="url(#paint6_linear_204_217)" d="M50.7527 73.9229C52.1453 73.9229 53.2743 72.7444 53.2743 71.2906C53.2743 69.8368 52.1453 68.6583 50.7527 68.6583C49.3601 68.6583 48.2311 69.8368 48.2311 71.2906C48.2311 72.7444 49.3601 73.9229 50.7527 73.9229Z" class="particle p4" ></path> <path fill="url(#paint7_linear_204_217)" d="M48.5913 76.9312C49.1882 76.9312 49.672 76.4262 49.672 75.8031C49.672 75.1801 49.1882 74.675 48.5913 74.675C47.9945 74.675 47.5107 75.1801 47.5107 75.8031C47.5107 76.4262 47.9945 76.9312 48.5913 76.9312Z" class="particle p5" ></path> <path fill="url(#paint8_linear_204_217)" d="M52.9153 67.1541C53.115 67.1541 53.2768 66.9858 53.2768 66.7781C53.2768 66.5704 53.115 66.402 52.9153 66.402C52.7156 66.402 52.5538 66.5704 52.5538 66.7781C52.5538 66.9858 52.7156 67.1541 52.9153 67.1541Z" class="particle p6" ></path> <path fill="url(#paint9_linear_204_217)" d="M52.1936 43.8394C52.7904 43.8394 53.2743 43.3344 53.2743 42.7113C53.2743 42.0883 52.7904 41.5832 52.1936 41.5832C51.5967 41.5832 51.1129 42.0883 51.1129 42.7113C51.1129 43.3344 51.5967 43.8394 52.1936 43.8394Z" class="particle p7" ></path> <path fill="url(#paint10_linear_204_217)" d="M57.2367 29.5497C57.8335 29.5497 58.3173 29.0446 58.3173 28.4216C58.3173 27.7985 57.8335 27.2935 57.2367 27.2935C56.6398 27.2935 56.156 27.7985 56.156 28.4216C56.156 29.0446 56.6398 29.5497 57.2367 29.5497Z" class="particle p8" ></path> <path fill="url(#paint11_linear_204_217)" d="M43.9084 34.8144C44.3063 34.8144 44.6289 34.4777 44.6289 34.0623C44.6289 33.647 44.3063 33.3102 43.9084 33.3102C43.5105 33.3102 43.188 33.647 43.188 34.0623C43.188 34.4777 43.5105 34.8144 43.9084 34.8144Z" class="particle p9" ></path> </g> <g id="reflectores"> <path fill-opacity="0.2" fill="url(#paint12_linear_204_217)" d="M49.2037 57.0009L68.7638 68.7786C69.6763 69.3089 69.7967 69.9684 69.794 70.1625V13.7383C69.7649 13.5587 69.6807 13.4657 69.4338 13.3096L48.4832 0.601307C46.9202 -0.192595 46.0788 -0.208238 44.6446 0.601307L23.6855 13.2118C23.1956 13.5876 23.1966 13.7637 23.1956 14.4904L23.246 70.1625C23.2948 69.4916 23.7327 69.0697 25.1768 68.2447L43.9084 57.0008C44.8268 56.4344 45.3776 56.2639 46.43 56.2487C47.5299 56.2257 48.1356 56.4222 49.2037 57.0009Z" ></path> <path fill-opacity="0.2" fill="url(#paint13_linear_204_217)" d="M48.8867 27.6696C49.9674 26.9175 68.6774 14.9197 68.6774 14.9197C69.3063 14.5327 69.7089 14.375 69.7796 13.756V70.1979C69.7775 70.8816 69.505 71.208 68.7422 71.7322L48.9299 83.6603C48.2003 84.1258 47.6732 84.2687 46.5103 84.2995C45.3295 84.2679 44.8074 84.1213 44.0907 83.6603L24.4348 71.8149C23.5828 71.3313 23.2369 71.0094 23.2316 70.1979L23.1884 13.9816C23.1798 14.8398 23.4982 15.3037 24.7518 16.0874C24.7518 16.0874 42.7629 26.9175 44.2038 27.6696C45.6447 28.4217 46.0049 28.4217 46.5452 28.4217C47.0856 28.4217 47.806 28.4217 48.8867 27.6696Z" ></path> </g> <g id="panel-rigth"> <mask fill="white" id="path-26-inside-1_204_217"> <path d="M72 91.8323C72 90.5121 72.9268 88.9068 74.0702 88.2467L87.9298 80.2448C89.0731 79.5847 90 80.1198 90 81.44V81.44C90 82.7602 89.0732 84.3656 87.9298 85.0257L74.0702 93.0275C72.9268 93.6876 72 93.1525 72 91.8323V91.8323Z" ></path> </mask> <path fill="#91DDFB" d="M72 91.8323C72 90.5121 72.9268 88.9068 74.0702 88.2467L87.9298 80.2448C89.0731 79.5847 90 80.1198 90 81.44V81.44C90 82.7602 89.0732 84.3656 87.9298 85.0257L74.0702 93.0275C72.9268 93.6876 72 93.1525 72 91.8323V91.8323Z" ></path> <path mask="url(#path-26-inside-1_204_217)" fill="#489CB7" d="M72 89.4419L90 79.0496L72 89.4419ZM90.6928 81.44C90.6928 82.9811 89.6109 84.8551 88.2762 85.6257L74.763 93.4275C73.237 94.3085 72 93.5943 72 91.8323V91.8323C72 92.7107 72.9268 92.8876 74.0702 92.2275L87.9298 84.2257C88.6905 83.7865 89.3072 82.7184 89.3072 81.84L90.6928 81.44ZM72 94.2227V89.4419V94.2227ZM88.2762 80.0448C89.6109 79.2742 90.6928 79.8989 90.6928 81.44V81.44C90.6928 82.9811 89.6109 84.8551 88.2762 85.6257L87.9298 84.2257C88.6905 83.7865 89.3072 82.7184 89.3072 81.84V81.84C89.3072 80.5198 88.6905 79.8056 87.9298 80.2448L88.2762 80.0448Z" ></path> <mask fill="white" id="path-28-inside-2_204_217"> <path d="M67 94.6603C67 93.3848 67.8954 91.8339 69 91.1962V91.1962C70.1046 90.5584 71 91.0754 71 92.3509V92.5129C71 93.7884 70.1046 95.3393 69 95.977V95.977C67.8954 96.6147 67 96.0978 67 94.8223V94.6603Z" ></path> </mask> <path fill="#91DDFB" d="M67 94.6603C67 93.3848 67.8954 91.8339 69 91.1962V91.1962C70.1046 90.5584 71 91.0754 71 92.3509V92.5129C71 93.7884 70.1046 95.3393 69 95.977V95.977C67.8954 96.6147 67 96.0978 67 94.8223V94.6603Z" ></path> <path mask="url(#path-28-inside-2_204_217)" fill="#489CB7" d="M67 92.3509L71 90.0415L67 92.3509ZM71.6928 92.5129C71.6928 94.0093 70.6423 95.8288 69.3464 96.577L69.3464 96.577C68.0505 97.3252 67 96.7187 67 95.2223V94.8223C67 95.6559 67.8954 95.8147 69 95.177L69 95.177C69.7219 94.7602 70.3072 93.7465 70.3072 92.9129L71.6928 92.5129ZM67 97.1317V92.3509V97.1317ZM69.2762 91.0367C70.6109 90.2661 71.6928 90.8908 71.6928 92.4319V92.5129C71.6928 94.0093 70.6423 95.8288 69.3464 96.577L69 95.177C69.7219 94.7602 70.3072 93.7465 70.3072 92.9129V92.7509C70.3072 91.4754 69.7219 90.7794 69 91.1962L69.2762 91.0367Z" ></path> </g> <defs> <linearGradient gradientUnits="userSpaceOnUse" y2="92.0933" x2="92.5421" y1="92.0933" x1="1.00946" id="paint0_linear_204_217" > <stop stop-color="#5727CC"></stop> <stop stop-color="#4354BF" offset="1"></stop> </linearGradient> <linearGradient gradientUnits="userSpaceOnUse" y2="91.1638" x2="6.72169" y1="70" x1="92.5" id="paint1_linear_204_217" > <stop stop-color="#4559C4"></stop> <stop stop-color="#332C94" offset="0.29"></stop> <stop stop-color="#5727CB" offset="1"></stop> </linearGradient> <linearGradient gradientUnits="userSpaceOnUse" y2="85.0762" x2="3.55544" y1="70" x1="92.5" id="paint2_linear_204_217" > <stop stop-color="#91DDFB"></stop> <stop stop-color="#8841D5" offset="1"></stop> </linearGradient> <linearGradient gradientUnits="userSpaceOnUse" y2="32.558" x2="43.5482" y1="28.7976" x1="43.5482" id="paint3_linear_204_217" > <stop stop-color="#5927CE"></stop> <stop stop-color="#91DDFB" offset="1"></stop> </linearGradient> <linearGradient gradientUnits="userSpaceOnUse" y2="48.3519" x2="50.0323" y1="44.5915" x1="50.0323" id="paint4_linear_204_217" > <stop stop-color="#5927CE"></stop> <stop stop-color="#91DDFB" offset="1"></stop> </linearGradient> <linearGradient gradientUnits="userSpaceOnUse" y2="62.6416" x2="40.3062" y1="59.6332" x1="40.3062" id="paint5_linear_204_217" > <stop stop-color="#5927CE"></stop> <stop stop-color="#91DDFB" offset="1"></stop> </linearGradient> <linearGradient gradientUnits="userSpaceOnUse" y2="73.9229" x2="50.7527" y1="68.6583" x1="50.7527" id="paint6_linear_204_217" > <stop stop-color="#5927CE"></stop> <stop stop-color="#91DDFB" offset="1"></stop> </linearGradient> <linearGradient gradientUnits="userSpaceOnUse" y2="76.9312" x2="48.5913" y1="74.675" x1="48.5913" id="paint7_linear_204_217" > <stop stop-color="#5927CE"></stop> <stop stop-color="#91DDFB" offset="1"></stop> </linearGradient> <linearGradient gradientUnits="userSpaceOnUse" y2="67.1541" x2="52.9153" y1="66.402" x1="52.9153" id="paint8_linear_204_217" > <stop stop-color="#5927CE"></stop> <stop stop-color="#91DDFB" offset="1"></stop> </linearGradient> <linearGradient gradientUnits="userSpaceOnUse" y2="43.8394" x2="52.1936" y1="41.5832" x1="52.1936" id="paint9_linear_204_217" > <stop stop-color="#5927CE"></stop> <stop stop-color="#91DDFB" offset="1"></stop> </linearGradient> <linearGradient gradientUnits="userSpaceOnUse" y2="29.5497" x2="57.2367" y1="27.2935" x1="57.2367" id="paint10_linear_204_217" > <stop stop-color="#5927CE"></stop> <stop stop-color="#91DDFB" offset="1"></stop> </linearGradient> <linearGradient gradientUnits="userSpaceOnUse" y2="34.8144" x2="43.9084" y1="33.3102" x1="43.9084" id="paint11_linear_204_217" > <stop stop-color="#5927CE"></stop> <stop stop-color="#91DDFB" offset="1"></stop> </linearGradient> <linearGradient gradientUnits="userSpaceOnUse" y2="16.0743" x2="62.9858" y1="88.5145" x1="67.8638" id="paint12_linear_204_217" > <stop stop-color="#97E6FF"></stop> <stop stop-opacity="0" stop-color="white" offset="1"></stop> </linearGradient> <linearGradient gradientUnits="userSpaceOnUse" y2="39.4139" x2="31.4515" y1="88.0938" x1="36.2597" id="paint13_linear_204_217" > <stop stop-color="#97E6FF"></stop> <stop stop-opacity="0" stop-color="white" offset="1"></stop> </linearGradient> </defs> </svg>
+      </div>
+      <div class="header-text">
+        <h1>Maze Search Animator</h1>
+        <div class="muted">Choose an algorithm, then press <strong>Start</strong> to animate its search. Use <strong>Edit Walls</strong> to toggle cells.</div>
+      </div>
+      <div class="placeholder"></div>
+    </div>
+
+    <div class="card layout" role="application" aria-label="Maze search animator">
+      <aside class="controls" aria-hidden="false">
+        <div class="row">
+          <label>Rows</label>
+          <input id="rowsInput" type="number" min="2" max="240" value="14">
+          <label style="min-width:40px">Cols</label>
+          <input id="colsInput" type="number" min="2" max="240" value="30">
+          <button id="resizeBtn" class="btn-ghost">Resize</button>
+        </div>
+        <div class="row">
+          <label>Preset</label>
+            <div class="select-wrapper">
+             <select id="presetSelect" aria-label="Presets"></select>
+          </div>
+          <button id="loadPresetBtn" class="btn-ghost">Load</button>
+        </div>
+        <div class="row">
+          <label>Algorithm</label>
+          <div class="select-wrapper">
+            <select id="algoSelect" aria-label="Search algorithm"></select>
+          </div>
+        </div>
+        <div class="row">
+          <label>Start</label>
+          <input id="start-r" type="number" min="0" value="0" style="width:72px" aria-label="Start row">
+          <input id="start-c" type="number" min="0" value="0" style="width:72px" aria-label="Start column">
+        </div>
+        <div class="row">
+          <label>Goal</label>
+          <input id="goal-r" type="number" min="0" value="13" style="width:72px" aria-label="Goal row">
+          <input id="goal-c" type="number" min="0" value="29" style="width:72px" aria-label="Goal column">
+        </div>
+        <div class="row" style="gap:8px">
+          <button id="startBtn">Start</button>
+          <button id="pauseBtn" class="btn-ghost">Pause</button>
+          <button id="resetBtn" class="btn-ghost">Reset</button>
+          <button id="editBtn" class="btn-ghost">Edit Walls</button>
+        </div>
+        <div class="row">
+          <label>Speed</label>
+          <input id="speed" type="range" min="5" max="400" value="40" style="flex:1" aria-label="Animation speed">
+          <div class="muted" id="speedVal" style="min-width: 50px; text-align: right;">40ms</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <label style="font-size:13px;color:var(--muted)">Load JSON</label>
+          <textarea id="jsonArea" placeholder='Paste JSON here...' aria-label="JSON input"></textarea>
+          <div class="row" style="gap:8px">
+            <button id="loadJsonBtn" class="btn-ghost">Load JSON</button>
+            <button id="pasteBtn" class="btn-ghost">Clipboard</button>
+            <button id="clearBtn" class="btn-ghost">Clear</button>
+          </div>
+        </div>
+        <div class="row">
+          <label>Stats</label>
+          <div class="muted">Open: <span id="openCnt">0</span></div>
+          <div style="width:8px"></div>
+          <div class="muted">Visited: <span id="visCnt">0</span></div>
+        </div>
+        <div class="perf-monitor">
+          <label style="font-size:13px;color:var(--muted)">Algorithm Runtime Monitor</label>
+          <div class="muted" style="font-size:12px">Validation uses BFS/Dijkstra/A* shortest-path consistency on each benchmark.</div>
+          <div class="muted" id="perfLastRun">Press Start to benchmark all algorithms on the current maze.</div>
+          <div id="perfSummary" class="perf-summary"></div>
+          <canvas id="perfMiniCanvas" aria-label="Runtime mini chart"></canvas>
+          <div class="row" style="gap:8px;justify-content:flex-start">
+            <button id="perfDetailsBtn" class="btn-ghost" disabled>Details</button>
+            <button id="perfClearBtn" class="btn-ghost">Clear Stats</button>
+          </div>
+        </div>
+      </aside>
+
+      <main class="viewport" role="main">
+        <div class="grid-wrap" id="gridWrap" aria-live="polite">
+          <canvas id="gridCanvas" role="grid" aria-label="Maze grid"></canvas>
+        </div>
+        <div class="legend muted" aria-hidden="true">
+          <div class="sw" style="background:var(--start)"></div><div>Start</div>
+          <div class="sw" style="background:var(--goal)"></div><div>Goal</div>
+          <div class="sw" style="background:var(--frontier)"></div><div>Frontier</div>
+          <div class="sw" style="background:var(--visited)"></div><div>Visited</div>
+          <div class="sw" style="background:var(--path)"></div><div>Path</div>
+          <div class="sw" style="background:var(--wall)"></div><div>Wall</div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="perfModal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="perfModalTitle">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <strong id="perfModalTitle">Algorithm Runtime Scatter (ms)</strong>
+        <button id="perfCloseBtn" class="btn-ghost" aria-label="Close details">Close</button>
+      </div>
+      <canvas id="perfCanvas"></canvas>
+      <div class="muted" style="padding-top:6px">Each point is one run. X-axis is run index, Y-axis is runtime in milliseconds.</div>
+    </div>
+  </div>
+
+  <script>
+    const SEARCH_ALGOS = {
+      astar: { label: 'A* Search', color: '#2563eb' },
+      dijkstra: { label: 'Dijkstra', color: '#16a34a' },
+      bfs: { label: 'Breadth-First Search', color: '#7c3aed' },
+      dfs: { label: 'Depth-First Search', color: '#ea580c' },
+      greedy: { label: 'Greedy Best-First', color: '#db2777' }
+    };
+
+    const ALGO_ORDER = ['astar', 'dijkstra', 'bfs', 'dfs', 'greedy'];
+
+    function makeSeededRng(seed = 42) {
+      let s = Math.floor(seed) % 2147483647;
+      if (s <= 0) s += 2147483646;
+      return () => {
+        s = (s * 16807) % 2147483647;
+        return (s - 1) / 2147483646;
+      };
+    }
+
+    function ensurePath(matrix, seed = 1) {
+      const R = matrix.length;
+      const C = matrix[0]?.length || 0;
+      if (!R || !C) return matrix;
+
+      const rnd = makeSeededRng(seed);
+      let r = 0;
+      let c = 0;
+      matrix[r][c] = 0;
+      while (r < R - 1 || c < C - 1) {
+        const canMoveRight = c < C - 1;
+        const canMoveDown = r < R - 1;
+        if (canMoveRight && canMoveDown) {
+          if (rnd() < 0.5) c++;
+          else r++;
+        } else if (canMoveRight) c++;
+        else r++;
+        matrix[r][c] = 0;
+        if (r + 1 < R && rnd() < 0.12) matrix[r + 1][c] = 0;
+        if (c + 1 < C && rnd() < 0.12) matrix[r][c + 1] = 0;
+      }
+      matrix[0][0] = 0;
+      matrix[R - 1][C - 1] = 0;
+      return matrix;
+    }
+
+    function generateOpen(R, C) {
+      return Array.from({ length: R }, () => Array.from({ length: C }, () => 0));
+    }
+
+    function generateRandom(R, C, seed = 42, density = 0.33) {
+      const rnd = makeSeededRng(seed);
+      const m = Array.from({ length: R }, () => Array.from({ length: C }, () => (rnd() < density ? 1 : 0)));
+      for (let i = 0; i < R; i++) {
+        m[i][0] = 0;
+        m[i][C - 1] = 0;
+      }
+      for (let j = 0; j < C; j++) {
+        m[0][j] = 0;
+        m[R - 1][j] = 0;
+      }
+      const centerCol = Math.floor(C / 2);
+      for (let i = 0; i < R; i++) m[i][centerCol] = 0;
+      return ensurePath(m, seed + 111);
+    }
+
+    function generateChecker(R, C, seed = 7) {
+      const rnd = makeSeededRng(seed);
+      const m = Array.from({ length: R }, (_, r) => Array.from({ length: C }, (_, c) => (((r + c) % 2 === 0) ? 0 : 1)));
+      for (let r = 0; r < R; r++) {
+        for (let c = 0; c < C; c++) {
+          if ((r === 0 && c === 0) || (r === R - 1 && c === C - 1)) continue;
+          if (rnd() < 0.2) m[r][c] = 0;
+        }
+      }
+      return ensurePath(m, seed + 13);
+    }
+
+    function generateCorridors(R, C, seed = 99) {
+      const rnd = makeSeededRng(seed);
+      const m = Array.from({ length: R }, () => Array.from({ length: C }, () => 1));
+      for (let r = 1; r < R; r += 2) for (let c = 0; c < C; c++) m[r][c] = 0;
+      for (let c = 1; c < C; c += 3) for (let r = 0; r < R; r++) m[r][c] = 0;
+      for (let i = 0; i < Math.floor((R * C) / 8); i++) {
+        const rr = Math.floor(rnd() * R);
+        const cc = Math.floor(rnd() * C);
+        m[rr][cc] = 0;
+      }
+      return ensurePath(m, seed + 21);
+    }
+
+    function generateRooms(R, C, seed = 31415) {
+      const rnd = makeSeededRng(seed);
+      const m = Array.from({ length: R }, () => Array.from({ length: C }, () => 1));
+      const roomCount = Math.max(4, Math.floor((R * C) / 90));
+      const centers = [];
+      for (let i = 0; i < roomCount; i++) {
+        const h = Math.max(3, Math.min(8, 3 + Math.floor(rnd() * 6)));
+        const w = Math.max(3, Math.min(8, 3 + Math.floor(rnd() * 6)));
+        const rs = Math.floor(rnd() * Math.max(1, R - h));
+        const cs = Math.floor(rnd() * Math.max(1, C - w));
+        for (let r = rs; r < rs + h; r++) {
+          for (let c = cs; c < cs + w; c++) m[r][c] = 0;
+        }
+        centers.push([Math.floor(rs + h / 2), Math.floor(cs + w / 2)]);
+      }
+      for (let i = 1; i < centers.length; i++) {
+        let [r, c] = centers[i - 1];
+        const [tr, tc] = centers[i];
+        while (c !== tc) {
+          c += Math.sign(tc - c);
+          m[r][c] = 0;
+        }
+        while (r !== tr) {
+          r += Math.sign(tr - r);
+          m[r][c] = 0;
+        }
+      }
+      return ensurePath(m, seed + 37);
+    }
+
+    function generateSpiral(R, C) {
+      const m = Array.from({ length: R }, () => Array.from({ length: C }, () => 1));
+      let top = 0;
+      let left = 0;
+      let bottom = R - 1;
+      let right = C - 1;
+      while (top <= bottom && left <= right) {
+        for (let c = left; c <= right; c++) m[top][c] = 0;
+        top += 2;
+        for (let r = top - 1; r <= bottom; r++) m[r][right] = 0;
+        right -= 2;
+        if (top <= bottom) {
+          for (let c = right + 1; c >= left; c--) m[bottom][c] = 0;
+          bottom -= 2;
+        }
+        if (left <= right) {
+          for (let r = bottom + 1; r >= top; r--) m[r][left] = 0;
+          left += 2;
+        }
+      }
+      return ensurePath(m, 1234);
+    }
+
+    const PRESETS = {
+      'Open Wide 12×32': { fn: (r, c) => generateOpen(r, c), rows: 12, cols: 32 },
+      'Open Wide 16×40': { fn: (r, c) => generateOpen(r, c), rows: 16, cols: 40 },
+      'Random Wide 14×30': { fn: (r, c) => generateRandom(r, c, 4242, 0.22), rows: 14, cols: 30 },
+      'Random Wide 16×36': { fn: (r, c) => generateRandom(r, c, 5511, 0.28), rows: 16, cols: 36 },
+      'Random Wide Dense 18×40': { fn: (r, c) => generateRandom(r, c, 90210, 0.36), rows: 18, cols: 40 },
+      'Random Wide Sparse 12×28': { fn: (r, c) => generateRandom(r, c, 7001, 0.18), rows: 12, cols: 28 },
+      'Random Tall 24×14': { fn: (r, c) => generateRandom(r, c, 7733, 0.3), rows: 24, cols: 14 },
+      'Random Huge 20×48': { fn: (r, c) => generateRandom(r, c, 8808, 0.26), rows: 20, cols: 48 },
+      'Random Huge Dense 22×52': { fn: (r, c) => generateRandom(r, c, 9917, 0.34), rows: 22, cols: 52 },
+      'Checker Wide 14×34': { fn: (r, c) => generateChecker(r, c, 918), rows: 14, cols: 34 },
+      'Corridors Wide 16×38': { fn: (r, c) => generateCorridors(r, c, 808), rows: 16, cols: 38 },
+      'Rooms Wide 18×42': { fn: (r, c) => generateRooms(r, c, 2026), rows: 18, cols: 42 },
+      'Spiral Wide 15×33': { fn: (r, c) => generateSpiral(r, c), rows: 15, cols: 33 }
+    };
+
+    let rows = 14, cols = 30;
+    let maze = PRESETS['Random Wide 14×30'].fn(rows, cols);
+    let editing = false;
+    let gen = null, running=false, paused=false, timer=null;
+
+    let canvas, ctx, cellW, cellH, gap, colors, canvasOuterPad = 8;
+    let resizeRaf = 0;
+    let gridResizeObserver = null;
+    let currentSearchState = {};
+    let runAlgorithmKey = 'astar';
+    let algoRunStats = {};
+    let perfEntries = [];
+    let perfRunCounter = 0;
+    
+    const rowsInput = document.getElementById('rowsInput');
+    const colsInput = document.getElementById('colsInput');
+    const resizeBtn = document.getElementById('resizeBtn');
+    const presetSelect = document.getElementById('presetSelect');
+    const loadPresetBtn = document.getElementById('loadPresetBtn');
+    const algoSelect = document.getElementById('algoSelect');
+    const startR = document.getElementById('start-r');
+    const startC = document.getElementById('start-c');
+    const goalR = document.getElementById('goal-r');
+    const goalC = document.getElementById('goal-c');
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const editBtn = document.getElementById('editBtn');
+    const speedInput = document.getElementById('speed');
+    const speedVal = document.getElementById('speedVal');
+    const loadJsonBtn = document.getElementById('loadJsonBtn');
+    const pasteBtn = document.getElementById('pasteBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const jsonArea = document.getElementById('jsonArea');
+    const openCnt = document.getElementById('openCnt');
+    const visCnt = document.getElementById('visCnt');
+    const perfLastRun = document.getElementById('perfLastRun');
+    const perfSummary = document.getElementById('perfSummary');
+    const perfDetailsBtn = document.getElementById('perfDetailsBtn');
+    const perfClearBtn = document.getElementById('perfClearBtn');
+    const perfModal = document.getElementById('perfModal');
+    const perfCanvas = document.getElementById('perfCanvas');
+    const perfMiniCanvas = document.getElementById('perfMiniCanvas');
+    const perfCloseBtn = document.getElementById('perfCloseBtn');
+    
+    Object.keys(PRESETS).forEach(name=>{
+      const opt = document.createElement('option'); opt.value = name; opt.textContent = name;
+      presetSelect.appendChild(opt);
+    });
+    presetSelect.value = 'Random Wide 14×30';
+    ALGO_ORDER.forEach((key) => {
+      const meta = SEARCH_ALGOS[key];
+      const opt = document.createElement('option');
+      opt.value = key;
+      opt.textContent = meta.label;
+      algoSelect.appendChild(opt);
+    });
+    algoSelect.value = runAlgorithmKey;
+
+    function clampIndex(value, max) {
+      if (!Number.isFinite(value)) return 0;
+      if (max < 0) return 0;
+      return Math.min(max, Math.max(0, Math.floor(value)));
+    }
+
+    function clampStartGoal(){
+      rows = Math.max(2, Math.min(240, Math.floor(rows) || 14));
+      cols = Math.max(2, Math.min(240, Math.floor(cols) || 30));
+      startR.min = 0; startC.min = 0; goalR.min = 0; goalC.min = 0;
+      startR.max = rows - 1; startC.max = cols - 1; goalR.max = rows - 1; goalC.max = cols - 1;
+      startR.value = clampIndex(+startR.value, rows - 1);
+      startC.value = clampIndex(+startC.value, cols - 1);
+      goalR.value = clampIndex(+goalR.value, rows - 1);
+      goalC.value = clampIndex(+goalC.value, cols - 1);
+    }
+
+    function getThemeColors() {
+        const style = getComputedStyle(document.documentElement);
+        colors = {
+            wall: style.getPropertyValue('--wall').trim(),
+            empty: style.getPropertyValue('--empty').trim(),
+            visited: style.getPropertyValue('--visited').trim(),
+            frontier: style.getPropertyValue('--frontier').trim(),
+            path: style.getPropertyValue('--path').trim(),
+            start: style.getPropertyValue('--start').trim(),
+            goal: style.getPropertyValue('--goal').trim(),
+        };
+        gap = parseInt(style.getPropertyValue('--gap').trim()) || 6;
+    }
+
+    function scheduleCanvasResize() {
+        if (resizeRaf) cancelAnimationFrame(resizeRaf);
+        resizeRaf = requestAnimationFrame(() => {
+            resizeRaf = 0;
+            computeCellSizeAndResizeCanvas();
+        });
+    }
+
+    function computeCellSizeAndResizeCanvas(){
+        const wrap = document.getElementById('gridWrap');
+        if (!wrap || !canvas) return;
+        const style = getComputedStyle(wrap);
+        const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+        const padY = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+        const availableW = Math.max(120, wrap.clientWidth - padX);
+        const availableH = Math.max(120, wrap.clientHeight - padY);
+        const approxCell = Math.min(availableW / Math.max(1, cols), availableH / Math.max(1, rows));
+        gap = Math.max(2, Math.min(6, Math.round(approxCell * 0.14)));
+
+        const seedPad = Math.max(8, Math.round(Math.min(availableW, availableH) * 0.02));
+        const sizeW = Math.floor((availableW - seedPad * 2 - (cols - 1) * gap) / cols);
+        const sizeH = Math.floor((availableH - seedPad * 2 - (rows - 1) * gap) / rows);
+        const baseCell = Math.max(8, Math.min(120, Math.min(sizeW, sizeH)));
+        canvasOuterPad = Math.max(6, Math.round(baseCell * 0.2));
+
+        const fitW = Math.floor((availableW - canvasOuterPad * 2 - (cols - 1) * gap) / cols);
+        const fitH = Math.floor((availableH - canvasOuterPad * 2 - (rows - 1) * gap) / rows);
+        const squareSize = Math.max(8, Math.min(140, Math.min(fitW, fitH)));
+        cellW = squareSize;
+        cellH = squareSize;
+
+        canvas.width = cols * cellW + (cols - 1) * gap + canvasOuterPad * 2;
+        canvas.height = rows * cellH + (rows - 1) * gap + canvasOuterPad * 2;
+
+        drawGridOnCanvas();
+    }
+    
+    function drawGridOnCanvas() {
+        if (!ctx) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        const sr = +startR.value, sc = +startC.value;
+        const gr = +goalR.value, gc = +goalC.value;
+
+        const visitedSet = currentSearchState.visited || new Set();
+        const openSet = currentSearchState.open || new Set();
+        const path = currentSearchState.path || [];
+        const pathSet = new Set(path.map(p => `${p[0]},${p[1]}`));
+
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                const key = `${r},${c}`;
+                let color = colors.empty;
+                
+                if (pathSet.has(key)) {
+                    color = colors.path;
+                } else if (visitedSet.has(key)) {
+                    color = colors.visited;
+                } else if (openSet.has(key)) {
+                    color = colors.frontier;
+                } else if (maze[r]?.[c] === 1) {
+                    color = colors.wall;
+                }
+
+                if (r === sr && c === sc) color = colors.start;
+                if (r === gr && c === gc) color = colors.goal;
+
+                const x = canvasOuterPad + c * (cellW + gap);
+                const y = canvasOuterPad + r * (cellH + gap);
+                const radius = Math.max(3, Math.min(9, Math.round(Math.min(cellW, cellH) * 0.16)));
+
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                if (ctx.roundRect) {
+                    ctx.roundRect(x, y, cellW, cellH, radius);
+                } else {
+                    ctx.moveTo(x + radius, y);
+                    ctx.arcTo(x + cellW, y, x + cellW, y + cellH, radius);
+                    ctx.arcTo(x + cellW, y + cellH, x, y + cellH, radius);
+                    ctx.arcTo(x, y + cellH, x, y, radius);
+                    ctx.arcTo(x, y, x + cellW, y, radius);
+                    ctx.closePath();
+                }
+                ctx.fill();
+
+                if ((r === sr && c === sc) || (r === gr && c === gc)) {
+                    ctx.fillStyle = 'white';
+                    ctx.font = `bold ${Math.min(cellW, cellH) * 0.5}px Inter`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(r === sr && c === sc ? 'S' : 'G', x + cellW / 2, y + cellH / 2 + 1);
+                }
+            }
+        }
+    }
+
+    function onCanvasClick(e) {
+        if (!editing) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left - canvasOuterPad;
+        const y = e.clientY - rect.top - canvasOuterPad;
+        if (x < 0 || y < 0) return;
+        
+        const c = Math.floor(x / (cellW + gap));
+        const r = Math.floor(y / (cellH + gap));
+
+        const xInCell = x % (cellW + gap);
+        const yInCell = y % (cellH + gap);
+        if (xInCell > cellW || yInCell > cellH) return;
+
+        if (r >= 0 && r < rows && c >= 0 && c < cols) {
+            if((r === +startR.value && c === +startC.value) || (r === +goalR.value && c === +goalC.value)) return;
+            maze[r][c] = 1 - maze[r][c];
+            drawGridOnCanvas();
+        }
+    }
+
+    function heuristic(a,b){ return Math.abs(a.r-b.r) + Math.abs(a.c-b.c); }
+    function neighbors(node){
+      const dirs=[[0,1],[1,0],[-1,0],[0,-1]];
+      const out=[];
+      for(const d of dirs){
+        const nr=node.r+d[0], nc=node.c+d[1];
+        if(nr>=0 && nr<rows && nc>=0 && nc<cols && maze[nr][nc]===0) out.push({r:nr,c:nc});
+      }
+      return out;
+    }
+    function reconstructPath(came, goalKey){
+      const path = [];
+      let k = goalKey;
+      while(k){
+        const p = k.split(',');
+        path.push([+p[0], +p[1]]);
+        k = came[k];
+      }
+      path.reverse();
+      return path;
+    }
+    function* weightedGenerator(start, goal, heuristicWeight = 1){
+      const startKey = `${start.r},${start.c}`;
+      const goalKey = `${goal.r},${goal.c}`;
+      const open = [];
+      const openCounts = new Map();
+      const came = {};
+      const gscore = { [startKey]: 0 };
+      const visited = new Set();
+
+      const addOpen = (entry) => {
+        open.push(entry);
+        openCounts.set(entry.key, (openCounts.get(entry.key) || 0) + 1);
+      };
+      const removeOpen = (key) => {
+        const next = (openCounts.get(key) || 0) - 1;
+        if (next <= 0) openCounts.delete(key);
+        else openCounts.set(key, next);
+      };
+
+      addOpen({ key: startKey, node: start, f: heuristic(start, goal) * heuristicWeight, g: 0 });
+
+      while (open.length > 0) {
+        open.sort((a,b)=>a.f-b.f||a.g-b.g);
+        const cur = open.shift();
+        removeOpen(cur.key);
+        if (cur.g !== gscore[cur.key]) continue;
+
+        const u = cur.node;
+        visited.add(cur.key);
+        yield { type:'visit', open:new Set(openCounts.keys()), visited:new Set(visited) };
+
+        if (cur.key === goalKey) {
+          const path = reconstructPath(came, goalKey);
+          yield { type:'found', path, visited:new Set(visited), open:new Set(openCounts.keys()) };
+          return;
+        }
+
+        for (const nb of neighbors(u)) {
+          const nbKey = `${nb.r},${nb.c}`;
+          const tentative = gscore[cur.key] + 1;
+          if (!(nbKey in gscore) || tentative < gscore[nbKey]) {
+            came[nbKey] = cur.key;
+            gscore[nbKey] = tentative;
+            const f = tentative + heuristicWeight * heuristic(nb, goal);
+            addOpen({ key: nbKey, node: nb, f, g: tentative });
+          }
+        }
+      }
+      yield { type:'notfound', visited:new Set(visited), open:new Set(openCounts.keys()) };
+    }
+    function* bfsGenerator(start, goal){
+      const startKey = `${start.r},${start.c}`;
+      const goalKey = `${goal.r},${goal.c}`;
+      const q = [{ node: start, key: startKey }];
+      const seen = new Set([startKey]);
+      const visited = new Set();
+      const came = {};
+      const openSet = new Set([startKey]);
+
+      while (q.length) {
+        const cur = q.shift();
+        openSet.delete(cur.key);
+        if (visited.has(cur.key)) continue;
+        visited.add(cur.key);
+
+        yield { type:'visit', open:new Set(openSet), visited:new Set(visited) };
+        if (cur.key === goalKey) {
+          const path = reconstructPath(came, goalKey);
+          yield { type:'found', path, visited:new Set(visited), open:new Set(openSet) };
+          return;
+        }
+
+        for (const nb of neighbors(cur.node)) {
+          const nbKey = `${nb.r},${nb.c}`;
+          if (seen.has(nbKey)) continue;
+          seen.add(nbKey);
+          came[nbKey] = cur.key;
+          q.push({ node: nb, key: nbKey });
+          openSet.add(nbKey);
+        }
+      }
+
+      yield { type:'notfound', visited:new Set(visited), open:new Set(openSet) };
+    }
+    function* dfsGenerator(start, goal){
+      const startKey = `${start.r},${start.c}`;
+      const goalKey = `${goal.r},${goal.c}`;
+      const stack = [{ node: start, key: startKey }];
+      const seen = new Set([startKey]);
+      const visited = new Set();
+      const came = {};
+      const openSet = new Set([startKey]);
+
+      while (stack.length) {
+        const cur = stack.pop();
+        openSet.delete(cur.key);
+        if (visited.has(cur.key)) continue;
+        visited.add(cur.key);
+
+        yield { type:'visit', open:new Set(openSet), visited:new Set(visited) };
+        if (cur.key === goalKey) {
+          const path = reconstructPath(came, goalKey);
+          yield { type:'found', path, visited:new Set(visited), open:new Set(openSet) };
+          return;
+        }
+
+        const nbs = neighbors(cur.node);
+        for (let i = nbs.length - 1; i >= 0; i--) {
+          const nb = nbs[i];
+          const nbKey = `${nb.r},${nb.c}`;
+          if (seen.has(nbKey)) continue;
+          seen.add(nbKey);
+          came[nbKey] = cur.key;
+          stack.push({ node: nb, key: nbKey });
+          openSet.add(nbKey);
+        }
+      }
+
+      yield { type:'notfound', visited:new Set(visited), open:new Set(openSet) };
+    }
+    function* greedyGenerator(start, goal){
+      const startKey = `${start.r},${start.c}`;
+      const goalKey = `${goal.r},${goal.c}`;
+      const open = [{ node: start, key: startKey, h: heuristic(start, goal) }];
+      const openCounts = new Map([[startKey, 1]]);
+      const seen = new Set([startKey]);
+      const visited = new Set();
+      const came = {};
+
+      const addOpen = (entry) => {
+        open.push(entry);
+        openCounts.set(entry.key, (openCounts.get(entry.key) || 0) + 1);
+      };
+      const removeOpen = (key) => {
+        const next = (openCounts.get(key) || 0) - 1;
+        if (next <= 0) openCounts.delete(key);
+        else openCounts.set(key, next);
+      };
+
+      while (open.length) {
+        open.sort((a,b)=>a.h-b.h);
+        const cur = open.shift();
+        removeOpen(cur.key);
+        if (visited.has(cur.key)) continue;
+        visited.add(cur.key);
+
+        yield { type:'visit', open:new Set(openCounts.keys()), visited:new Set(visited) };
+        if (cur.key === goalKey) {
+          const path = reconstructPath(came, goalKey);
+          yield { type:'found', path, visited:new Set(visited), open:new Set(openCounts.keys()) };
+          return;
+        }
+
+        for (const nb of neighbors(cur.node)) {
+          const nbKey = `${nb.r},${nb.c}`;
+          if (seen.has(nbKey)) continue;
+          seen.add(nbKey);
+          came[nbKey] = cur.key;
+          addOpen({ node: nb, key: nbKey, h: heuristic(nb, goal) });
+        }
+      }
+      yield { type:'notfound', visited:new Set(visited), open:new Set(openCounts.keys()) };
+    }
+
+    SEARCH_ALGOS.astar.createGenerator = (start, goal) => weightedGenerator(start, goal, 1);
+    SEARCH_ALGOS.dijkstra.createGenerator = (start, goal) => weightedGenerator(start, goal, 0);
+    SEARCH_ALGOS.bfs.createGenerator = bfsGenerator;
+    SEARCH_ALGOS.dfs.createGenerator = dfsGenerator;
+    SEARCH_ALGOS.greedy.createGenerator = greedyGenerator;
+
+    function solveImmediately(algoKey, start, goal){
+      const solver = SEARCH_ALGOS[algoKey]?.createGenerator;
+      if (typeof solver !== 'function') return { found: false, length: 0, timedOut: true };
+      const genLocal = solver(start, goal);
+      const maxSteps = Math.max(200, rows * cols * 64);
+      let steps = 0;
+      while (steps < maxSteps) {
+        const state = genLocal.next();
+        if (state.done) break;
+        steps += 1;
+        const data = state.value || {};
+        if (data.type === 'found') return { found: true, length: (data.path || []).length, timedOut: false };
+        if (data.type === 'notfound') return { found: false, length: 0, timedOut: false };
+      }
+      return { found: false, length: 0, timedOut: true };
+    }
+    function runAlgorithmSelfCheck(){
+      const prevRows = rows;
+      const prevCols = cols;
+      const prevMaze = maze.map((row) => row.slice());
+      const tests = [
+        {
+          matrix: [
+            [0,0,0,0,0],
+            [0,1,1,1,0],
+            [0,0,0,0,0]
+          ],
+          start: { r: 0, c: 0 },
+          goal: { r: 2, c: 4 },
+          expectedFound: true,
+          expectedLen: 7
+        },
+        {
+          matrix: [
+            [0,1,1],
+            [1,1,1],
+            [1,1,0]
+          ],
+          start: { r: 0, c: 0 },
+          goal: { r: 2, c: 2 },
+          expectedFound: false
+        },
+        {
+          matrix: [
+            [0,0,0,0],
+            [1,1,0,1],
+            [0,0,0,0],
+            [0,1,1,0]
+          ],
+          start: { r: 0, c: 0 },
+          goal: { r: 3, c: 3 },
+          expectedFound: true
+        }
+      ];
+      let ok = true;
+      try {
+        for (const t of tests) {
+          rows = t.matrix.length;
+          cols = t.matrix[0].length;
+          maze = t.matrix.map((row) => row.slice());
+          const bfs = solveImmediately('bfs', t.start, t.goal);
+          const dijkstra = solveImmediately('dijkstra', t.start, t.goal);
+          const astar = solveImmediately('astar', t.start, t.goal);
+          const dfs = solveImmediately('dfs', t.start, t.goal);
+          const greedy = solveImmediately('greedy', t.start, t.goal);
+          if (bfs.timedOut || dijkstra.timedOut || astar.timedOut || dfs.timedOut || greedy.timedOut) ok = false;
+          if (bfs.found !== t.expectedFound || dijkstra.found !== t.expectedFound || astar.found !== t.expectedFound) ok = false;
+          if (dfs.found !== t.expectedFound || greedy.found !== t.expectedFound) ok = false;
+          if (t.expectedFound) {
+            if (bfs.length !== dijkstra.length || dijkstra.length !== astar.length) ok = false;
+            if (Number.isFinite(t.expectedLen) && bfs.length !== t.expectedLen) ok = false;
+          }
+        }
+      } finally {
+        rows = prevRows;
+        cols = prevCols;
+        maze = prevMaze.map((row) => row.slice());
+      }
+      return ok;
+    }
+
+    function manageInterval() {
+      if (timer) clearInterval(timer);
+      if (running && !paused) timer = setInterval(step, +speedInput.value);
+    }
+    function formatMs(ms){
+      if (!Number.isFinite(ms)) return '--';
+      if (ms < 1) return `${ms.toFixed(2)}ms`;
+      if (ms < 100) return `${ms.toFixed(1)}ms`;
+      return `${ms.toFixed(0)}ms`;
+    }
+    function benchmarkAlgorithm(algoKey, start, goal, options = {}){
+      const quiet = !!options.quiet;
+      const algo = SEARCH_ALGOS[algoKey];
+      if (!algo || typeof algo.createGenerator !== 'function') return null;
+
+      const t0 = performance.now();
+      const probe = algo.createGenerator(start, goal);
+      const maxSteps = Math.max(100, rows * cols * 64);
+      let steps = 0;
+      let found = false;
+      let visitedCount = 0;
+      let frontierCount = 0;
+      let pathLen = 0;
+      let timedOut = false;
+
+      while (steps < maxSteps) {
+        const state = probe.next();
+        if (state.done) break;
+        steps++;
+        const data = state.value || {};
+        if (data.type === 'visit') {
+          visitedCount = data.visited?.size || visitedCount;
+          frontierCount = data.open?.size || frontierCount;
+        } else if (data.type === 'found') {
+          found = true;
+          visitedCount = data.visited?.size || visitedCount;
+          frontierCount = data.open?.size || frontierCount;
+          pathLen = Array.isArray(data.path) ? data.path.length : 0;
+          break;
+        } else if (data.type === 'notfound') {
+          visitedCount = data.visited?.size || visitedCount;
+          frontierCount = data.open?.size || frontierCount;
+          break;
+        }
+      }
+      if (steps >= maxSteps) timedOut = true;
+
+      const ms = Math.max(0, performance.now() - t0);
+      perfRunCounter += 1;
+      const entry = {
+        run: perfRunCounter,
+        key: algoKey,
+        ms,
+        found,
+        pathLen,
+        timedOut,
+        visited: visitedCount,
+        frontier: frontierCount,
+        rows,
+        cols,
+        ts: Date.now()
+      };
+      if (!algoRunStats[algoKey]) algoRunStats[algoKey] = [];
+      algoRunStats[algoKey].push(entry);
+      perfEntries.push(entry);
+
+      if (!quiet) {
+        const statusText = found ? 'path found' : 'no path';
+        perfLastRun.textContent = `${algo.label}: ${formatMs(ms)} (${statusText}, ${rows}×${cols})`;
+        updatePerfSummary();
+      }
+      return entry;
+    }
+    function validateShortestPathConsistency(results){
+      const byKey = Object.fromEntries(results.map((r) => [r.key, r]));
+      const bfs = byKey.bfs;
+      const dijkstra = byKey.dijkstra;
+      const astar = byKey.astar;
+      if (!bfs || !dijkstra || !astar) {
+        return { ok: false, reason: 'missing-core-results' };
+      }
+      if (bfs.timedOut || dijkstra.timedOut || astar.timedOut) {
+        return { ok: false, reason: 'timeout' };
+      }
+      if (bfs.found !== dijkstra.found || dijkstra.found !== astar.found) {
+        return { ok: false, reason: 'found-mismatch' };
+      }
+      if (bfs.found && (bfs.pathLen !== dijkstra.pathLen || dijkstra.pathLen !== astar.pathLen)) {
+        return { ok: false, reason: 'length-mismatch' };
+      }
+      return { ok: true, reason: 'shortest-path-consistent', length: bfs.pathLen || 0 };
+    }
+    function benchmarkAllAlgorithms(start, goal, selectedKey){
+      const results = [];
+      for (const key of ALGO_ORDER) {
+        const entry = benchmarkAlgorithm(key, start, goal, { quiet: true });
+        if (entry) results.push(entry);
+      }
+      updatePerfSummary();
+      const validation = validateShortestPathConsistency(results);
+      const picked = results.find((x) => x.key === selectedKey);
+      if (picked) {
+        const statusText = picked.found ? 'path found' : 'no path';
+        const verifyText = validation.ok ? 'core check: PASS' : `core check: FAIL (${validation.reason})`;
+        perfLastRun.textContent = `Compared ${results.length} algorithms. Selected ${SEARCH_ALGOS[selectedKey].label}: ${formatMs(picked.ms)} (${statusText}); ${verifyText}.`;
+      }
+      return results;
+    }
+    function drawMiniPerformanceChart(){
+      if (!perfMiniCanvas) return;
+      const chartCtx = perfMiniCanvas.getContext('2d');
+      if (!chartCtx) return;
+
+      const width = Math.max(220, perfMiniCanvas.clientWidth || 220);
+      const height = Math.max(96, perfMiniCanvas.clientHeight || 96);
+      const dpr = window.devicePixelRatio || 1;
+      perfMiniCanvas.width = Math.floor(width * dpr);
+      perfMiniCanvas.height = Math.floor(height * dpr);
+      chartCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      chartCtx.clearRect(0, 0, width, height);
+
+      chartCtx.fillStyle = '#f8fafc';
+      chartCtx.fillRect(0, 0, width, height);
+
+      const points = perfEntries.slice(-80);
+      if (!points.length) {
+        chartCtx.fillStyle = '#64748b';
+        chartCtx.font = '11px Inter, sans-serif';
+        chartCtx.fillText('No runtime data yet.', 10, 18);
+        return;
+      }
+
+      const pad = { l: 26, r: 8, t: 8, b: 18 };
+      const pw = Math.max(8, width - pad.l - pad.r);
+      const ph = Math.max(8, height - pad.t - pad.b);
+      const minRun = points[0].run;
+      const maxRun = points[points.length - 1].run;
+      const maxMs = Math.max(1, ...points.map((p) => p.ms)) * 1.1;
+
+      chartCtx.strokeStyle = '#d6dee8';
+      chartCtx.lineWidth = 1;
+      chartCtx.beginPath();
+      chartCtx.moveTo(pad.l, pad.t);
+      chartCtx.lineTo(pad.l, pad.t + ph);
+      chartCtx.lineTo(pad.l + pw, pad.t + ph);
+      chartCtx.stroke();
+
+      chartCtx.font = '10px Inter, sans-serif';
+      chartCtx.fillStyle = '#64748b';
+      chartCtx.fillText('ms', 4, 12);
+
+      for (const p of points) {
+        const xr = maxRun === minRun ? 0.5 : (p.run - minRun) / (maxRun - minRun);
+        const yr = Math.min(1, p.ms / maxMs);
+        const x = pad.l + xr * pw;
+        const y = pad.t + ph - yr * ph;
+        chartCtx.fillStyle = SEARCH_ALGOS[p.key]?.color || '#334155';
+        chartCtx.fillRect(x - 2, y - 2, 4, 4);
+      }
+    }
+    function updatePerfSummary(){
+      perfSummary.innerHTML = '';
+
+      const header = document.createElement('div');
+      header.className = 'perf-row header';
+      header.innerHTML = '<span>Algorithm</span><span>Runs</span><span>Last</span><span>Avg</span><span>Best</span>';
+      perfSummary.appendChild(header);
+
+      let any = false;
+      for (const key of ALGO_ORDER) {
+        const runs = algoRunStats[key] || [];
+        if (!runs.length) continue;
+        any = true;
+        const last = runs[runs.length - 1];
+        const avg = runs.reduce((sum, r) => sum + r.ms, 0) / runs.length;
+        const best = Math.min(...runs.map((r) => r.ms));
+        const row = document.createElement('div');
+        row.className = 'perf-row';
+        row.innerHTML = `<span>${SEARCH_ALGOS[key].label}</span><span>${runs.length}</span><span>${formatMs(last.ms)}</span><span>${formatMs(avg)}</span><span>${formatMs(best)}</span>`;
+        perfSummary.appendChild(row);
+      }
+
+      if (!any) {
+        const empty = document.createElement('div');
+        empty.className = 'muted';
+        empty.textContent = 'Run an algorithm to populate metrics.';
+        perfSummary.appendChild(empty);
+      }
+      perfDetailsBtn.disabled = perfEntries.length === 0;
+      drawMiniPerformanceChart();
+      if (!perfModal.hidden) drawPerformanceChart();
+    }
+    function drawPerformanceChart(){
+      if (!perfCanvas) return;
+      const chartCtx = perfCanvas.getContext('2d');
+      if (!chartCtx) return;
+
+      const width = Math.max(320, perfCanvas.clientWidth || 320);
+      const height = Math.max(220, perfCanvas.clientHeight || 220);
+      const dpr = window.devicePixelRatio || 1;
+      perfCanvas.width = Math.floor(width * dpr);
+      perfCanvas.height = Math.floor(height * dpr);
+      chartCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      chartCtx.clearRect(0, 0, width, height);
+
+      chartCtx.fillStyle = '#f8fafc';
+      chartCtx.fillRect(0, 0, width, height);
+
+      const points = perfEntries.slice().sort((a, b) => a.run - b.run);
+      if (!points.length) {
+        chartCtx.fillStyle = '#64748b';
+        chartCtx.font = '13px Inter, sans-serif';
+        chartCtx.fillText('No runtime data yet.', 16, 26);
+        return;
+      }
+
+      const pad = { l: 44, r: 14, t: 14, b: 32 };
+      const pw = Math.max(10, width - pad.l - pad.r);
+      const ph = Math.max(10, height - pad.t - pad.b);
+      const maxRun = Math.max(...points.map((p) => p.run), 1);
+      const maxMs = Math.max(1, ...points.map((p) => p.ms)) * 1.1;
+
+      chartCtx.strokeStyle = '#cbd5e1';
+      chartCtx.lineWidth = 1;
+      chartCtx.beginPath();
+      chartCtx.moveTo(pad.l, pad.t);
+      chartCtx.lineTo(pad.l, pad.t + ph);
+      chartCtx.lineTo(pad.l + pw, pad.t + ph);
+      chartCtx.stroke();
+
+      chartCtx.font = '11px Inter, sans-serif';
+      chartCtx.fillStyle = '#64748b';
+      const yTicks = 4;
+      for (let i = 0; i <= yTicks; i++) {
+        const t = i / yTicks;
+        const y = pad.t + ph - t * ph;
+        const val = maxMs * t;
+        chartCtx.strokeStyle = i === 0 ? '#cbd5e1' : '#e2e8f0';
+        chartCtx.beginPath();
+        chartCtx.moveTo(pad.l, y);
+        chartCtx.lineTo(pad.l + pw, y);
+        chartCtx.stroke();
+        chartCtx.fillText(formatMs(val), 4, y + 4);
+      }
+
+      const xLabelY = pad.t + ph + 18;
+      chartCtx.fillText('1', pad.l - 3, xLabelY);
+      chartCtx.fillText(`${maxRun}`, pad.l + pw - 8, xLabelY);
+
+      for (const p of points) {
+        const xRatio = maxRun <= 1 ? 0.5 : (p.run - 1) / (maxRun - 1);
+        const yRatio = Math.min(1, p.ms / maxMs);
+        const x = pad.l + xRatio * pw;
+        const y = pad.t + ph - yRatio * ph;
+        chartCtx.fillStyle = SEARCH_ALGOS[p.key]?.color || '#334155';
+        chartCtx.beginPath();
+        chartCtx.arc(x, y, 4.2, 0, Math.PI * 2);
+        chartCtx.fill();
+      }
+
+      let lx = pad.l;
+      const ly = 14;
+      for (const key of ALGO_ORDER) {
+        const hasData = (algoRunStats[key] || []).length > 0;
+        if (!hasData) continue;
+        chartCtx.fillStyle = SEARCH_ALGOS[key].color;
+        chartCtx.fillRect(lx, ly, 10, 10);
+        chartCtx.fillStyle = '#334155';
+        chartCtx.fillText(SEARCH_ALGOS[key].label, lx + 14, ly + 9);
+        lx += 14 + chartCtx.measureText(SEARCH_ALGOS[key].label).width + 16;
+      }
+    }
+    function openPerfModal(){
+      if (!perfEntries.length) return;
+      perfModal.hidden = false;
+      drawPerformanceChart();
+    }
+    function closePerfModal(){
+      perfModal.hidden = true;
+    }
+    function resetRun() {
+      if (timer) clearInterval(timer);
+      running = false;
+      paused = false;
+      gen = null;
+      pauseBtn.textContent = 'Pause';
+      openCnt.textContent = '0';
+      visCnt.textContent = '0';
+      currentSearchState = {};
+      drawGridOnCanvas();
+    }
+    function startRun() {
+      clampStartGoal();
+      const s = { r: +startR.value, c: +startC.value };
+      const g = { r: +goalR.value, c: +goalC.value };
+      if (!maze[s.r] || !maze[g.r] || maze[s.r][s.c] === undefined || maze[g.r][g.c] === undefined) {
+        alert('Start or goal is outside the grid.');
+        return;
+      }
+      if (maze[s.r]?.[s.c] === 1 || maze[g.r]?.[g.c] === 1) {
+        alert('Start or goal is a wall.');
+        return;
+      }
+
+      runAlgorithmKey = SEARCH_ALGOS[algoSelect.value] ? algoSelect.value : 'astar';
+      const algo = SEARCH_ALGOS[runAlgorithmKey];
+      benchmarkAllAlgorithms(s, g, runAlgorithmKey);
+
+      currentSearchState = {};
+      gen = algo.createGenerator(s, g);
+      running = true;
+      paused = false;
+      pauseBtn.textContent = 'Pause';
+      manageInterval();
+    }
+    function step() {
+      if (!running) { if (timer) clearInterval(timer); return; }
+      const res = gen.next();
+      if (res.done) { running = false; if (timer) clearInterval(timer); return; }
+      const data = res.value || {};
+      if (data.type === 'visit') {
+        currentSearchState = { visited: data.visited || new Set(), open: data.open || new Set(), path: currentSearchState.path || [] };
+        openCnt.textContent = '' + (data.open?.size || 0);
+        visCnt.textContent = '' + (data.visited?.size || 0);
+      } else if (data.type === 'found') {
+        currentSearchState = { path: data.path || [], visited: data.visited || new Set(), open: new Set() };
+        openCnt.textContent = '0';
+        visCnt.textContent = '' + (data.visited?.size || (data.path?.length || 0));
+        running = false;
+        if (timer) clearInterval(timer);
+      } else if (data.type === 'notfound') {
+        currentSearchState = { path: [], visited: data.visited || new Set(), open: data.open || new Set() };
+        alert('No path found.');
+        running = false;
+        if (timer) clearInterval(timer);
+      }
+      drawGridOnCanvas();
+    }
+    
+    function reinitializeGrid() {
+        clampStartGoal();
+        resetRun();
+        scheduleCanvasResize();
+    }
+    function benchmarkCurrentMazeIfPossible() {
+        const s = { r: +startR.value, c: +startC.value };
+        const g = { r: +goalR.value, c: +goalC.value };
+        if (maze[s.r]?.[s.c] === 0 && maze[g.r]?.[g.c] === 0) {
+          benchmarkAllAlgorithms(s, g, runAlgorithmKey);
+        } else {
+          perfLastRun.textContent = 'Start or goal is currently blocked; cannot benchmark yet.';
+        }
+    }
+
+    resizeBtn.addEventListener('click', ()=>{
+        rows = Math.max(2, Math.min(240, Math.floor(+rowsInput.value) || 14));
+        cols = Math.max(2, Math.min(240, Math.floor(+colsInput.value) || 30));
+        maze = Array.from({length:rows}, ()=>Array.from({length:cols}, ()=>0));
+        rowsInput.value = rows; colsInput.value = cols;
+        startR.value = 0; startC.value = 0; goalR.value = rows-1; goalC.value = cols-1;
+        reinitializeGrid();
+        benchmarkCurrentMazeIfPossible();
+    });
+    loadPresetBtn.addEventListener('click', ()=>{
+        const preset = PRESETS[presetSelect.value]; if(!preset) return;
+        rows = preset.rows; cols = preset.cols; rowsInput.value = rows; colsInput.value = cols;
+        try { maze = preset.fn(rows,cols); } catch(e) { console.error(e); maze = Array.from({length:rows}, ()=>Array.from({length:cols}, ()=>0)); }
+        if(preset.opens) for(const [rr,cc] of preset.opens) if(maze[rr]?.[cc] !== undefined) maze[rr][cc]=0;
+        startR.value = 0; startC.value = 0; goalR.value = Math.max(0,rows-1); goalC.value = Math.max(0,cols-1);
+        reinitializeGrid();
+        benchmarkCurrentMazeIfPossible();
+    });
+    presetSelect.addEventListener('change', ()=> loadPresetBtn.click());
+
+    startBtn.addEventListener('click', ()=>{ resetRun(); startRun(); });
+    pauseBtn.addEventListener('click', ()=>{ if (!running) return; paused = !paused; pauseBtn.textContent = paused ? 'Resume' : 'Pause'; manageInterval(); });
+    resetBtn.addEventListener('click', ()=>{ resetRun(); });
+    editBtn.addEventListener('click', ()=>{ editing = !editing; editBtn.textContent = editing ? 'Done Editing' : 'Edit Walls'; if(editing) resetRun(); });
+    algoSelect.addEventListener('change', ()=>{ runAlgorithmKey = SEARCH_ALGOS[algoSelect.value] ? algoSelect.value : 'astar'; });
+    speedInput.addEventListener('input', ()=>{ speedVal.textContent = speedInput.value + 'ms'; if (running) manageInterval(); });
+    clearBtn.addEventListener('click', ()=>{ maze = Array.from({length:rows}, ()=>Array.from({length:cols}, ()=>0)); jsonArea.value = ''; reinitializeGrid(); benchmarkCurrentMazeIfPossible(); });
+    perfDetailsBtn.addEventListener('click', openPerfModal);
+    perfCloseBtn.addEventListener('click', closePerfModal);
+    perfModal.addEventListener('click', (e)=>{ if (e.target === perfModal) closePerfModal(); });
+    perfClearBtn.addEventListener('click', ()=>{
+      algoRunStats = {};
+      perfEntries = [];
+      perfRunCounter = 0;
+      perfLastRun.textContent = 'Press Start to benchmark all algorithms on the current maze.';
+      updatePerfSummary();
+      closePerfModal();
+    });
+    
+    function loadMatrixFromParsed(parsed){
+      try{
+        const matrix = extractMatrix(parsed);
+        if(!Array.isArray(matrix) || matrix.length < 2) throw new Error('Maze must have at least 2 rows');
+
+        const r = matrix.length;
+        if (r > 240) throw new Error('Maze cannot exceed 240 rows');
+
+        const c = Array.isArray(matrix[0]) ? matrix[0].length : 0;
+        if (c < 2) throw new Error('Maze must have at least 2 columns');
+        if (c > 240) throw new Error('Maze cannot exceed 240 columns');
+
+        for (let i = 0; i < r; i++) {
+            if (!Array.isArray(matrix[i]) || matrix[i].length !== c) {
+                throw new Error('Matrix rows must all be arrays with the same length');
+            }
+        }
+
+        rows = r;
+        cols = c;
+        maze = Array.from({length:r}, (_,i)=> Array.from({length:c}, (_,j)=> (Number(matrix[i][j]) === 0 ? 0 : 1) ));
+        
+        rowsInput.value = rows; colsInput.value = cols;
+        startR.value = 0; startC.value = 0; goalR.value = Math.max(0,rows-1); goalC.value = Math.max(0,cols-1);
+        reinitializeGrid();
+        benchmarkCurrentMazeIfPossible();
+      } catch(e){ alert('Error loading matrix: ' + e.message); }
+    }
+
+    function extractMatrix(obj){
+      if(Array.isArray(obj) && obj.length > 0 && Array.isArray(obj[0])) return obj;
+      if(obj && typeof obj === 'object'){
+        const keys = ['maze','grid','map','matrix','cells'];
+        for(const k of keys) if(k in obj && Array.isArray(obj[k]) && obj[k].length > 0 && Array.isArray(obj[k][0])) return obj[k];
+        for(const v of Object.values(obj)) if(Array.isArray(v) && v.length > 0 && Array.isArray(v[0])) return v;
+      }
+      throw new Error('Unsupported JSON shape for maze');
+    }
+
+    loadJsonBtn.addEventListener('click', ()=>{
+      const text = jsonArea.value.trim();
+      if(!text){ alert('JSON box is empty.'); return; }
+      try{
+        const parsed = JSON.parse(text);
+        jsonArea.value = JSON.stringify(parsed, null, 2);
+        loadMatrixFromParsed(parsed);
+      } catch(err){ alert('Invalid JSON in box: ' + err.message); }
+    });
+
+    pasteBtn.addEventListener('click', async ()=>{
+      try{
+        const text = await navigator.clipboard.readText(); if(!text) throw new Error('Clipboard empty');
+        let parsed = JSON.parse(text);
+        jsonArea.value = JSON.stringify(parsed, null, 2);
+        loadMatrixFromParsed(parsed);
+      }catch(err){
+        alert('Clipboard read failed or content is not valid JSON. Error: ' + err.message);
+      }
+    });
+
+    function init() {
+        canvas = document.getElementById('gridCanvas');
+        ctx = canvas.getContext('2d');
+        getThemeColors();
+        const selfCheckOk = runAlgorithmSelfCheck();
+        if (!selfCheckOk) {
+          console.warn('Algorithm self-check reported an inconsistency. Please inspect search generator logic.');
+        }
+        speedVal.textContent = speedInput.value + 'ms';
+        updatePerfSummary();
+        reinitializeGrid();
+        benchmarkCurrentMazeIfPossible();
+        
+        canvas.addEventListener('click', onCanvasClick);
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); onCanvasClick(e.touches[0]); }, { passive: false });
+        window.addEventListener('resize', () => {
+          scheduleCanvasResize();
+          drawMiniPerformanceChart();
+          if (!perfModal.hidden) drawPerformanceChart();
+        });
+        if ('ResizeObserver' in window) {
+          gridResizeObserver = new ResizeObserver(() => {
+            scheduleCanvasResize();
+            drawMiniPerformanceChart();
+            if (!perfModal.hidden) drawPerformanceChart();
+          });
+          gridResizeObserver.observe(document.getElementById('gridWrap'));
+        }
+        window.addEventListener('keydown',(e)=>{
+          if (e.key === 'Escape' && !perfModal.hidden) {
+            closePerfModal();
+            return;
+          }
+          if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
+          if(e.code==='Space'){ e.preventDefault(); if(!running && !paused) startBtn.click(); else pauseBtn.click(); } 
+        });
+    }
+    
+    window.onload = init;
+  </script>
+</body>
+</html>
+
